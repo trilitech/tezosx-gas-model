@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tezos X — New Fee Computation Workflow for Taquito / Wallets</title>
+  <style>
+    :root {
+      --bg: #fafafa;
+      --fg: #1a1a2e;
+      --accent: #3b5998;
+      --accent-light: #e8edf5;
+      --border: #d0d7de;
+      --code-bg: #f0f2f5;
+      --green: #1a7f37;
+      --orange: #cf6a00;
+      --red: #cf222e;
+      --card-bg: #ffffff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.6;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem 4rem;
+    }
+
+    header {
+      border-bottom: 3px solid var(--accent);
+      padding-bottom: 1.5rem;
+      margin-bottom: 2.5rem;
+    }
+
+    header h1 {
+      font-size: 1.75rem;
+      color: var(--accent);
+      margin-bottom: 0.25rem;
+    }
+
+    header .subtitle {
+      font-size: 0.95rem;
+      color: #656d76;
+    }
+
+    header .meta {
+      margin-top: 0.75rem;
+      font-size: 0.8rem;
+      color: #8b949e;
+    }
+
+    h2 {
+      font-size: 1.35rem;
+      color: var(--accent);
+      margin: 2.25rem 0 1rem;
+      padding-bottom: 0.4rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h3 {
+      font-size: 1.05rem;
+      margin: 1.5rem 0 0.75rem;
+    }
+
+    p, li { font-size: 0.95rem; }
+    p { margin-bottom: 0.75rem; }
+
+    ul, ol {
+      margin: 0.5rem 0 1rem 1.5rem;
+    }
+
+    li { margin-bottom: 0.4rem; }
+
+    .formula-box {
+      background: var(--accent-light);
+      border-left: 4px solid var(--accent);
+      padding: 1rem 1.25rem;
+      margin: 1.25rem 0;
+      border-radius: 0 6px 6px 0;
+    }
+
+    .formula-box code {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--fg);
+      background: none;
+      padding: 0;
+    }
+
+    code {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      background: var(--code-bg);
+      padding: 0.15em 0.4em;
+      border-radius: 4px;
+      font-size: 0.88em;
+    }
+
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1rem 1.25rem;
+      overflow-x: auto;
+      margin: 1rem 0;
+    }
+
+    pre code {
+      background: none;
+      padding: 0;
+      font-size: 0.88rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0 1.5rem;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 0.6rem 0.85rem;
+      border: 1px solid var(--border);
+    }
+
+    th {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    tr:nth-child(even) { background: var(--code-bg); }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem 1.5rem;
+      margin: 1rem 0;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+
+    .card h3 {
+      margin-top: 0;
+    }
+
+    .step-number {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.6rem;
+      height: 1.6rem;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 50%;
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-right: 0.5rem;
+      flex-shrink: 0;
+    }
+
+    .steps li {
+      list-style: none;
+      display: flex;
+      align-items: flex-start;
+      margin-bottom: 1rem;
+    }
+
+    .steps { margin-left: 0; }
+
+    .steps li .step-content { flex: 1; }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.15em 0.55em;
+      border-radius: 12px;
+      vertical-align: middle;
+    }
+
+    .badge-change { background: #fff3cd; color: #664d03; }
+    .badge-new    { background: #d1e7dd; color: var(--green); }
+    .badge-warn   { background: #f8d7da; color: var(--red); }
+
+    .callout {
+      border-radius: 6px;
+      padding: 1rem 1.25rem;
+      margin: 1.25rem 0;
+      font-size: 0.9rem;
+    }
+
+    .callout-warn {
+      background: #fff8e1;
+      border-left: 4px solid var(--orange);
+    }
+
+    .callout-info {
+      background: #e8f4fd;
+      border-left: 4px solid #0969da;
+    }
+
+    .sources {
+      margin-top: 3rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.85rem;
+      color: #656d76;
+    }
+
+    .sources a { color: var(--accent); }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Tezos X &mdash; Fee Computation Workflow</h1>
+  <p class="subtitle">New workflow for Taquito and wallets to compute the fees of a Michelson operation on Tezos X</p>
+  <p class="meta">Generated 2026-03-12 &bull; Based on Linear initiative: <em>Etherlink becomes Tezos X by featuring the Michelson runtime</em></p>
+</header>
+
+<!-- ===== CORE FORMULA ===== -->
+<h2>1. The Core Formula</h2>
+
+<p>On Tezos X, an operation's fees must satisfy <strong>two components</strong> simultaneously:</p>
+
+<div class="formula-box">
+  <code>op.fees &ge; DA_FEE_PER_BYTE &times; op.size() + base_fee_per_michelson_runtime_gas &times; op.gas_limit</code>
+</div>
+
+<p>
+  The formula <strong>structure</strong> is the same as Tezos L1
+  (<code>minimal_nanotez_per_byte &times; size + minimal_nanotez_per_gas_unit &times; gas_limit</code>),
+  and both values are already returned by the <code>mempool/filter</code> RPC.
+  The key difference is that on Tezos X, <strong>both values are significantly larger and the gas price
+  is dynamic</strong> (congestion-based), whereas on L1 they are static and negligible.
+</p>
+
+<!-- ===== TWO COMPONENTS ===== -->
+<h2>2. The Two Fee Components</h2>
+
+<div class="card">
+  <h3>A. DA Fees (Data Availability)</h3>
+  <p>Cover the sequencer's L1 settlement costs (inbox inclusion &amp; DAL commitments).</p>
+  <pre><code>DA_fee = operation_raw_size &times; DA_FEE_PER_BYTE</code></pre>
+  <ul>
+    <li>Current rate: <strong>4 mutez/byte</strong> (vs. L1's default of 1&nbsp;mutez/byte)</li>
+    <li>Computed on the <strong>full serialized operation size</strong> (shell header + contents + signature)</li>
+    <li>A minimal Michelson transfer (~152 bytes) costs ~608 mutez in DA fees</li>
+    <li>Operations from the <strong>delayed inbox are exempt</strong> (they already paid L1 inclusion)</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h3>B. Dynamic Gas Price (EIP-1559&ndash;style)</h3>
+  <p>Congestion pricing shared with the EVM runtime.</p>
+  <pre><code>gas_fee = base_fee_per_michelson_runtime_gas &times; gas_limit</code></pre>
+  <ul>
+    <li><code>base_fee_per_michelson_runtime_gas = base_fee_per_gas &times; c</code></li>
+    <li>Conversion coefficient <code>c = 10</code> (a simple tez transfer costs ~21,000 gas on EVM vs. ~2,100 on Michelson)</li>
+    <li>Unit conversion chain: <code>base_fee_per_gas</code> is in wei/EVM-gas-unit &rarr; multiply by <code>c</code> &rarr; divide by 10<sup>9</sup> &rarr; result in nanotez/Michelson-gas-unit</li>
+    <li>Minimum floor: at minimum congestion (<code>base_fee_per_gas</code> = 1 Gwei), the gas price is <strong>10 nanotez per Michelson gas unit</strong></li>
+    <li>This price <strong>fluctuates</strong> with chain congestion (exponential increase above a tolerance threshold)</li>
+    <li>Both Michelson and EVM operations feed the <strong>same</strong> congestion backlog (<code>cumulative_execution_gas</code>)</li>
+  </ul>
+</div>
+
+<!-- ===== WORKFLOW ===== -->
+<h2>3. Step-by-Step Workflow</h2>
+
+<ul class="steps">
+  <li>
+    <span class="step-number">1</span>
+    <div class="step-content">
+      <strong>Query the <code>mempool/filter</code> RPC</strong><br>
+      <code>GET /chains/main/mempool/filter</code><br>
+      Returns (among other fields):
+      <ul>
+        <li><code>minimal_fees</code> &mdash; minimum absolute fee in mutez (same as L1, default 100 mutez)</li>
+        <li><code>minimal_nanotez_per_byte</code> &mdash; the DA fee rate (4,000 nanotez/byte = 4 mutez/byte on Tezos X, vs. 1,000 on L1)</li>
+        <li><code>minimal_nanotez_per_gas_unit</code> &mdash; the gas price <span class="badge badge-change">NOW DYNAMIC</span> (derived from the shared EVM <code>base_fee_per_gas</code>; on L1 this field exists but is a static default of 100 nanotez/gu)</li>
+      </ul>
+    </div>
+  </li>
+  <li>
+    <span class="step-number">2</span>
+    <div class="step-content">
+      <strong>Simulate the operation</strong> to obtain the <code>gas_limit</code> (unchanged from today).
+    </div>
+  </li>
+  <li>
+    <span class="step-number">3</span>
+    <div class="step-content">
+      <strong>Compute the fee (in mutez):</strong>
+      <pre><code>fee_nanotez = minimal_nanotez_per_byte &times; op_size_in_bytes
+             + minimal_nanotez_per_gas_unit &times; gas_limit
+
+fee_mutez = ceil(fee_nanotez / 1000) + safety_margin</code></pre>
+      <p style="font-size:0.85rem;color:#656d76;margin-top:0.5rem;">
+        Note: <code>mempool/filter</code> returns values in <strong>nanotez</strong>.
+        The operation's <code>fee</code> field is in <strong>mutez</strong>.
+        1 mutez = 1,000 nanotez.
+      </p>
+    </div>
+  </li>
+  <li>
+    <span class="step-number">4</span>
+    <div class="step-content">
+      <strong>Forge and inject</strong> the operation as usual.
+    </div>
+  </li>
+</ul>
+
+<!-- ===== COMPARISON TABLE ===== -->
+<h2>4. Key Differences from L1</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Aspect</th>
+      <th>Tezos L1</th>
+      <th>Tezos X (Michelson runtime)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>DA fee per byte</td>
+      <td>~1 mutez/byte (default)</td>
+      <td><strong>4 mutez/byte</strong> <span class="badge badge-change">CHANGED</span></td>
+    </tr>
+    <tr>
+      <td>Gas price</td>
+      <td>Static (default 100 nanotez/gu, negligible)</td>
+      <td><strong>Dynamic</strong> (EIP-1559-style, congestion-based) <span class="badge badge-change">CHANGED</span></td>
+    </tr>
+    <tr>
+      <td>Gas price source</td>
+      <td>Static config via <code>mempool/filter</code></td>
+      <td>Dynamic value via <code>mempool/filter</code> &mdash; <strong>must be queried before each estimation</strong></td>
+    </tr>
+    <tr>
+      <td>Congestion coupling</td>
+      <td>None</td>
+      <td>Shared with EVM runtime</td>
+    </tr>
+    <tr>
+      <td>Delayed inbox ops</td>
+      <td>N/A</td>
+      <td>Exempt from DA fees; gas price check <strong>TBD</strong> (open question)</td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- ===== WHAT MUST CHANGE ===== -->
+<h2>5. What Taquito / Wallets Must Change</h2>
+
+<div class="callout callout-warn">
+  <strong>Breaking change:</strong> Fee parameters that were negligible on L1 are now significant and dynamic on Tezos X. Libraries that hardcode L1 defaults will produce operations that are rejected.
+</div>
+
+<div class="callout callout-info">
+  <strong>Note:</strong> <code>octez-client</code> itself will <strong>not</strong> need changes, because it already queries <code>mempool/filter</code> for both <code>minimal_nanotez_per_byte</code> and <code>minimal_nanotez_per_gas_unit</code> and uses them in its fee estimation formula. The changes below apply to Taquito and wallets that may bypass this RPC or hardcode L1 default values.
+</div>
+
+<ol>
+  <li>
+    <strong>Stop hardcoding fee parameter values.</strong>
+    On L1, <code>minimal_nanotez_per_gas_unit</code> (default 100) and <code>minimal_nanotez_per_byte</code> (default 1,000) are negligible enough to hardcode. On Tezos X, both values are larger and the gas price fluctuates &mdash; they <strong>must</strong> be fetched from <code>mempool/filter</code>.
+  </li>
+  <li>
+    <strong>Query <code>mempool/filter</code> before each fee estimation</strong>
+    to get the current <code>minimal_nanotez_per_byte</code> and <code>minimal_nanotez_per_gas_unit</code>.
+    These are the same fields as on L1, but with dynamic values.
+  </li>
+  <li>
+    <strong>Be aware of the higher byte fee.</strong>
+    On Tezos X, <code>minimal_nanotez_per_byte</code> is 4,000 nanotez/byte (= 4 mutez/byte), 4&times; the L1 default.
+    Querying the RPC handles this automatically.
+  </li>
+  <li>
+    <strong>Account for price volatility.</strong>
+    Since the gas price can change between estimation and inclusion, a safety margin or buffer multiplier is advisable &mdash; similar to how EVM wallets handle <code>maxFeePerGas</code> vs. <code>baseFeePerGas</code>.
+  </li>
+</ol>
+
+<!-- ===== OPEN CONSIDERATIONS ===== -->
+<h2>6. Open Considerations</h2>
+
+<div class="callout callout-info">
+  These items may affect the final fee workflow and are not yet fully resolved.
+</div>
+
+<ul>
+  <li>
+    <strong>Gas conversion coefficient (<code>c = 10</code>)</strong> &mdash; may be refined after benchmarking. The project
+    <em>"Gas readiness in the Michelson runtime"</em> is scheduled for 2026-03-15 &ndash; 2026-04-09.
+  </li>
+  <li>
+    <strong>DA fee per byte (4 mutez/byte)</strong> &mdash; may change when DAL is used for data availability
+    or when blueprints contain multiple operations (amortization of fixed L1 settlement costs).
+  </li>
+  <li>
+    <strong>Delayed inbox operations</strong> &mdash; exempt from DA fees (they already paid L1 inclusion).
+    Whether they should also be subject to the dynamic gas price check is an
+    <strong>open question</strong>. On Etherlink (EVM side), the DA fee check is skipped for delayed inbox ops
+    but <code>max_fee_per_gas &ge; base_fee_per_gas</code> is still enforced.
+  </li>
+  <li>
+    <strong>Cross-runtime resource models</strong> &mdash; project is in backlog; may introduce additional
+    constraints on fee computation for cross-runtime calls.
+  </li>
+</ul>
+
+<!-- ===== UNITS REFERENCE ===== -->
+<h2>7. Units Reference</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Unit</th>
+      <th>Relation</th>
+      <th>Where used</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>tez</strong></td>
+      <td>1 tez = 10<sup>6</sup> mutez = 10<sup>18</sup> wei</td>
+      <td>User-facing balances</td>
+    </tr>
+    <tr>
+      <td><strong>mutez</strong></td>
+      <td>1 mutez = 10<sup>3</sup> nanotez = 10<sup>12</sup> wei</td>
+      <td>Operation <code>fee</code> field</td>
+    </tr>
+    <tr>
+      <td><strong>nanotez</strong></td>
+      <td>1 nanotez = 10<sup>9</sup> wei</td>
+      <td><code>mempool/filter</code> RPC response</td>
+    </tr>
+    <tr>
+      <td><strong>wei</strong></td>
+      <td>smallest unit</td>
+      <td>Kernel durable storage (<code>base_fee_per_gas</code>, <code>da_fee_per_byte</code>)</td>
+    </tr>
+    <tr>
+      <td><strong>Gwei</strong></td>
+      <td>1 Gwei = 10<sup>9</sup> wei = 1 nanotez</td>
+      <td>EVM gas price convention</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="callout callout-info">
+  <strong>Key conversion for implementors:</strong> The <code>mempool/filter</code> RPC returns fee parameters in <strong>nanotez</strong>.
+  The operation's <code>fee</code> field is in <strong>mutez</strong>. Divide by 1,000 (and round up) to convert.
+</div>
+
+<!-- ===== SOURCES ===== -->
+<div class="sources">
+  <h3>Sources</h3>
+  <ul>
+    <li><a href="https://linear.app/tezos/document/rfc-dynamic-gas-price-in-the-michelson-runtime-434fe9ece6d9">[RFC] Dynamic gas price in the Michelson runtime</a> &mdash; Mohamed Iguernlala, 2026-03-11</li>
+    <li><a href="https://linear.app/tezos/document/rfc-da-fees-in-the-michelson-runtime-633242bd15a7">[RFC] DA Fees in the Michelson Runtime</a> &mdash; Mohamed Iguernlala, 2026-02-26</li>
+    <li><a href="https://linear.app/tezos/initiative/etherlink-becomes-tezos-x-by-featuring-the-michelson-runtime-3ce17800416e">Initiative: Etherlink becomes Tezos X</a></li>
+  </ul>
+</div>
+
+</body>
+</html>
